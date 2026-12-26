@@ -288,8 +288,13 @@
   .btn-light{background:#f3eedd; color:#214434; border:0; border-radius:999px; padding:.85rem 1.5rem; font:inherit; font-weight:800; font-size:.88rem; cursor:pointer; min-height:48px}
   .btn-ghost{background:transparent; color:#f3eedd; border:1px solid rgba(243,238,221,.5); border-radius:999px; padding:.85rem 1.5rem; font:inherit; font-weight:700; font-size:.88rem; cursor:pointer; min-height:48px}
   .btn-light:hover,.btn-ghost:hover{filter:brightness(1.08)}
-  #msgOut{display:none; background:rgba(255,255,255,.08); border:1px dashed rgba(243,238,221,.45); border-radius:10px; padding:1rem; font-size:.93rem; white-space:pre-wrap; color:#f7f2df}
-  #msgOut a{color:#f0c297; font-weight:700}
+  form.msg[hidden],.msg-sent[hidden]{display:none}
+  .msg-sent{align-self:center; background:#f3eedd; color:#214434; border-radius:18px; padding:clamp(2rem,5vw,3rem); text-align:center; box-shadow:0 18px 40px rgba(0,0,0,.25); animation:sentIn .55s cubic-bezier(.22,1,.36,1)}
+  @keyframes sentIn{from{opacity:0; transform:translateY(16px) scale(.98)} to{opacity:1; transform:none}}
+  .msg-sent .sent-check{width:64px; height:64px; margin:0 auto 1.2rem; border-radius:50%; background:#214434; color:#f3eedd; display:grid; place-items:center; font-size:2rem; font-weight:800; line-height:1}
+  .msg-sent h3{font-family:"Cormorant Garamond",serif; font-weight:600; font-size:clamp(2rem,4.5vw,2.7rem); line-height:1.05; margin:0 0 .6rem; color:#214434}
+  .msg-sent p{margin:0 auto 1.7rem; color:#43584a; max-width:34ch}
+  .msg-sent .btn-light{background:#214434; color:#f3eedd}
   .btn-light[disabled]{opacity:.6; cursor:wait}
   .hp-field{display:none}
 
@@ -819,8 +824,13 @@
         <div class="form-actions">
           <button type="submit" class="btn-light" id="sendBtn">Invia il messaggio</button>
         </div>
-        <div id="msgOut" role="status" aria-live="polite"></div>
       </form>
+      <div class="msg-sent" id="msgSent" role="status" aria-live="polite" tabindex="-1" hidden>
+        <div class="sent-check" aria-hidden="true">✓</div>
+        <h3>Messaggio inviato</h3>
+        <p>Grazie, ti risponderò al più presto</p>
+        <button type="button" class="btn-light" id="againBtn">Invia un altro messaggio</button>
+      </div>
     </div>
   </section>
 </main>
@@ -930,24 +940,50 @@
   // email di Alessandro. Prima dell'invio, il campo nascosto
   // _replyto viene allineato all'email del visitatore, così la
   // risposta va a chi ha scritto. Dopo l'invio FormSubmit rimanda
-  // alla pagina con ?inviato=1#contatti: in quel caso, vicino al
-  // modulo, compare la conferma.
+  // alla pagina con ?inviato=1#contatti: in quel caso i campi
+  // vengono svuotati (il browser potrebbe ripristinarli) e al
+  // posto del modulo compare un riquadro di conferma ben
+  // visibile, con un pulsante per scrivere un altro messaggio.
   var msgForm = document.getElementById('msgForm');
-  var msgOut = document.getElementById('msgOut');
+  var msgSent = document.getElementById('msgSent');
+  var againBtn = document.getElementById('againBtn');
   var fEmail = document.getElementById('fEmail');
   var fReplyTo = document.getElementById('fReplyTo');
   function syncReplyTo(){
     if (fEmail && fReplyTo) fReplyTo.value = fEmail.value.trim();
+  }
+  function clearMsgForm(){
+    if (!msgForm) return;
+    msgForm.reset();
+    ['fName','fEmail','fText'].forEach(function(id){
+      var field = document.getElementById(id);
+      if (field) field.value = '';
+    });
+    var fType = document.getElementById('fType');
+    if (fType) fType.selectedIndex = 0;
+    if (fReplyTo) fReplyTo.value = '';
   }
   if (fEmail) {
     fEmail.addEventListener('input', syncReplyTo);
     fEmail.addEventListener('change', syncReplyTo);
   }
   if (msgForm) msgForm.addEventListener('submit', syncReplyTo);
+  if (againBtn) againBtn.addEventListener('click', function(){
+    clearMsgForm();
+    if (msgSent) msgSent.hidden = true;
+    if (msgForm) msgForm.hidden = false;
+    try {
+      window.history.replaceState(null, '', window.location.pathname + '#contatti');
+    } catch (e) {}
+    var fName = document.getElementById('fName');
+    if (fName) fName.focus();
+  });
   try {
-    if (msgOut && new URLSearchParams(window.location.search).get('inviato') === '1') {
-      msgOut.textContent = 'Messaggio inviato, grazie!';
-      msgOut.style.display = 'block';
+    if (msgForm && msgSent && new URLSearchParams(window.location.search).get('inviato') === '1') {
+      clearMsgForm();
+      msgForm.hidden = true;
+      msgSent.hidden = false;
+      try { msgSent.focus({preventScroll: true}); } catch (e) {}
     }
   } catch (e) {}
 
