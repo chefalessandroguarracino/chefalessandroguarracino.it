@@ -296,7 +296,9 @@
   .msg-sent p{margin:0 auto 1.7rem; color:#43584a; max-width:34ch}
   .msg-sent .btn-light{background:#214434; color:#f3eedd}
   .btn-light[disabled]{opacity:.6; cursor:wait}
-  .hp-field{display:none}
+  .form-error{margin:0; background:rgba(201,106,46,.18); border:1px solid rgba(240,194,151,.65); border-radius:10px; padding:.8rem .95rem; color:#ffe3c2; font-size:.95rem; font-weight:600}
+  .form-error a{color:#fff; text-decoration:underline; text-underline-offset:3px}
+  .form-error[hidden]{display:none}
 
   footer{max-width:1280px; margin:0 auto; padding:3.5rem 1.25rem 2.5rem; display:flex; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:5rem; font-size:.9rem; color:var(--ink-soft)}
   footer .fname{font-family:"Cormorant Garamond",serif; font-size:1.3rem; color:var(--green-deep); font-weight:600; letter-spacing:.1em}
@@ -788,15 +790,7 @@
           <a href="mailto:guarracinovitale@gmail.com"><span>Email</span><span>guarracinovitale@gmail.com ↗</span></a>
         </div>
       </div>
-      <form class="msg" id="msgForm" action="https://formsubmit.co/guarracinovitale@gmail.com" method="POST">
-        <input type="hidden" name="_subject" value="Nuovo messaggio dal sito chefalessandroguarracino.it" />
-        <input type="hidden" name="_template" value="table" />
-        <input type="hidden" name="_replyto" id="fReplyTo" value="" />
-        <input type="hidden" name="_captcha" value="false" />
-        <input type="hidden" name="_next" value="https://chefalessandroguarracino.it/?inviato=1#contatti" />
-        <p class="hp-field" aria-hidden="true">
-          <label>Non compilare questo campo se sei una persona: <input name="_honey" tabindex="-1" autocomplete="off" /></label>
-        </p>
+      <form class="msg" id="msgForm">
         <div>
           <label for="fName">Il tuo nome</label>
           <input id="fName" name="nome" type="text" autocomplete="name" placeholder="Es. Maria Rossi" required />
@@ -821,6 +815,7 @@
           <label for="fText">Il tuo messaggio</label>
           <textarea id="fText" name="messaggio" placeholder="Raccontami data, numero di ospiti e che esperienza hai in mente…" required></textarea>
         </div>
+        <p class="form-error" id="formError" role="alert" hidden>Invio non riuscito, riprova oppure scrivimi su <a href="https://www.instagram.com/alessandro_guarracino_chef/" target="_blank" rel="noopener">Instagram</a>.</p>
         <div class="form-actions">
           <button type="submit" class="btn-light" id="sendBtn">Invia il messaggio</button>
         </div>
@@ -935,23 +930,22 @@
     if (sel) sel.value = 'Candidatura per entrare nel team';
   });
 
-  // Modulo contatti: invio classico (POST normale) a
-  // FormSubmit, che consegna il messaggio sulla
-  // email di Alessandro. Prima dell'invio, il campo nascosto
-  // _replyto viene allineato all'email del visitatore, così la
-  // risposta va a chi ha scritto. Dopo l'invio FormSubmit rimanda
-  // alla pagina con ?inviato=1#contatti: in quel caso i campi
-  // vengono svuotati (il browser potrebbe ripristinarli) e al
-  // posto del modulo compare un riquadro di conferma ben
-  // visibile, con un pulsante per scrivere un altro messaggio.
+  // Modulo contatti: invio con fetch a Web3Forms, che consegna
+  // il messaggio sulla email di Alessandro senza far uscire il
+  // visitatore dal sito. La chiave e' pubblica (sta nel codice
+  // della pagina) e identifica solo il modulo. L'email del
+  // visitatore va in "replyto", cosi' la risposta di Alessandro
+  // arriva a chi ha scritto. Se l'invio riesce, i campi vengono
+  // svuotati e al posto del modulo compare il riquadro di
+  // conferma, con un pulsante per scrivere un altro messaggio.
+  // Se l'invio fallisce, compare un avviso e i campi restano
+  // compilati, pronti per riprovare.
   var msgForm = document.getElementById('msgForm');
   var msgSent = document.getElementById('msgSent');
   var againBtn = document.getElementById('againBtn');
-  var fEmail = document.getElementById('fEmail');
-  var fReplyTo = document.getElementById('fReplyTo');
-  function syncReplyTo(){
-    if (fEmail && fReplyTo) fReplyTo.value = fEmail.value.trim();
-  }
+  var sendBtn = document.getElementById('sendBtn');
+  var formError = document.getElementById('formError');
+  var sending = false;
   function clearMsgForm(){
     if (!msgForm) return;
     msgForm.reset();
@@ -961,15 +955,57 @@
     });
     var fType = document.getElementById('fType');
     if (fType) fType.selectedIndex = 0;
-    if (fReplyTo) fReplyTo.value = '';
   }
-  if (fEmail) {
-    fEmail.addEventListener('input', syncReplyTo);
-    fEmail.addEventListener('change', syncReplyTo);
+  function showSent(){
+    clearMsgForm();
+    if (formError) formError.hidden = true;
+    if (msgForm) msgForm.hidden = true;
+    if (msgSent) {
+      msgSent.hidden = false;
+      try { msgSent.focus({preventScroll: true}); } catch (e) {}
+    }
   }
-  if (msgForm) msgForm.addEventListener('submit', syncReplyTo);
+  if (msgForm) msgForm.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    if (sending) return;
+    var nome = document.getElementById('fName').value.trim();
+    var email = document.getElementById('fEmail').value.trim();
+    var tipo = document.getElementById('fType').value;
+    var messaggio = document.getElementById('fText').value.trim();
+    sending = true;
+    if (formError) formError.hidden = true;
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Invio in corso\u2026'; }
+    fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        access_key: '3b3e5e2f-7f96-47ac-9f62-eb3e638098ba',
+        nome: nome,
+        email: email,
+        tipo: tipo,
+        messaggio: messaggio,
+        subject: 'Nuovo messaggio dal sito chefalessandroguarracino.it',
+        from_name: 'Sito chefalessandroguarracino.it',
+        replyto: email
+      })
+    }).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(data){
+        if (res.ok && data && data.success === true) {
+          showSent();
+        } else {
+          throw new Error('Invio non riuscito');
+        }
+      });
+    }).catch(function(){
+      if (formError) formError.hidden = false;
+    }).then(function(){
+      sending = false;
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Invia il messaggio'; }
+    });
+  });
   if (againBtn) againBtn.addEventListener('click', function(){
     clearMsgForm();
+    if (formError) formError.hidden = true;
     if (msgSent) msgSent.hidden = true;
     if (msgForm) msgForm.hidden = false;
     try {
@@ -980,10 +1016,7 @@
   });
   try {
     if (msgForm && msgSent && new URLSearchParams(window.location.search).get('inviato') === '1') {
-      clearMsgForm();
-      msgForm.hidden = true;
-      msgSent.hidden = false;
-      try { msgSent.focus({preventScroll: true}); } catch (e) {}
+      showSent();
     }
   } catch (e) {}
 
